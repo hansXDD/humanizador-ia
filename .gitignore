@@ -15,8 +15,7 @@ env/
 .idea/
 *.swp
 
-# Config with keys (keep template, ignore actual keys)
-config/api_keys.json
+# Config with keys (template committed, ignore local modifications)
 
 # Generated assets
 assets/face.png

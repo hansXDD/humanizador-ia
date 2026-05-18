@@ -1,0 +1,27 @@
+# Build output
+dist/
+build/
+*.spec
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Config with keys (keep template, ignore actual keys)
+config/api_keys.json
+
+# Generated assets
+assets/face.png
+assets/face.ico
+
+# OS files
+Thumbs.db
+.DS_Store

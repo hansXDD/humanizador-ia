@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HumanizaText - Revisor de Texto IA</title>
+<style>
+  :root {
+    --primary: #6C63FF;
+    --primary-dark: #5A52D5;
+    --bg: #0D0D1A;
+    --surface: #1A1A2E;
+    --surface2: #252542;
+    --text: #E8E8F0;
+    --text-dim: #9090B0;
+    --success: #4ADE80;
+    --warning: #FBBF24;
+    --danger: #F87171;
+    --border: #2A2A45;
+    --red: #F87171;
+    --orange: #FB923C;
+    --yellow: #FBBF24;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+  .container { max-width: 1100px; width: 100%; }
+
+  header {
+    text-align: center; padding: 48px 0 32px;
+  }
+  header h1 {
+    font-size: 2.4rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--primary), #A78BFA);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  header p {
+    color: var(--text-dim); font-size: 1.05rem; margin-top: 8px;
+  }
+
+  .score-ring-container {
+    display: flex; justify-content: center; gap: 32px;
+    margin-bottom: 28px; flex-wrap: wrap;
+  }
+  .score-ring {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .score-ring svg { width: 88px; height: 88px; }
+  .score-ring .bg { fill: none; stroke: var(--border); stroke-width: 6; }
+  .score-ring .progress {
+    fill: none; stroke-width: 6; stroke-linecap: round;
+    transition: stroke-dashoffset 0.8s ease, stroke 0.4s;
+  }
+  .score-ring .score-label {
+    font-size: 0.78rem; color: var(--text-dim);
+  }
+  .score-ring .score-value {
+    font-size: 1.5rem; font-weight: 700; margin-top: -4px;
+  }
+  .score-ring .score-sub {
+    font-size: 0.7rem; color: var(--text-dim);
+  }
+
+  .main-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 200px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    color: var(--text);
+    font-size: 0.95rem;
+    font-family: 'Inter', sans-serif;
+    line-height: 1.6;
+    resize: vertical;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { outline: none; border-color: var(--primary); }
+  textarea::placeholder { color: var(--text-dim); }
+
+  .controls {
+    display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;
+  }
+  .controls button {
+    padding: 10px 24px;
+    border: none; border-radius: 8px;
+    font-size: 0.9rem; font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, opacity 0.2s;
+  }
+  .controls button:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--primary); color: #fff;
+  }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-secondary {
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+
+  .stats-bar {
+    display: flex; gap: 20px; margin-top: 18px;
+    padding: 14px 18px;
+    background: var(--surface2);
+    border-radius: 10px;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  .stats-bar strong { color: var(--text); }
+
+  .results { margin-top: 24px; display: none; }
+
+  .warning-list, .suggestions-list {
+    list-style: none; margin-top: 8px;
+  }
+  .warning-list li, .suggestions-list li {
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .warning-list li {
+    background: rgba(251, 191, 36, 0.08);
+    border-left: 3px solid var(--yellow);
+    color: #FDE68A;
+  }
+  .warning-list li .word-highlight {
+    font-weight: 700; color: var(--orange);
+  }
+  .warning-list li .suggestion {
+    color: var(--success);
+  }
+  .suggestions-list li {
+    background: rgba(108, 99, 255, 0.08);
+    border-left: 3px solid var(--primary);
+    color: #C4B5FD;
+  }
+  .suggestions-list li strong { color: #DDD6FE; }
+
+  h3 {
+    font-size: 1.1rem; font-weight: 700; margin: 20px 0 4px;
+  }
+  h3:first-child { margin-top: 0; }
+
+  .highlight-red { color: var(--red); }
+  .highlight-orange { color: var(--orange); }
+  .highlight-yellow { color: var(--yellow); }
+  .highlight-green { color: var(--success); }
+
+  .highlighted-text {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--surface2);
+    border-radius: 10px;
+    font-size: 0.92rem;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .highlighted-text .hl-warning {
+    background: rgba(251, 191, 36, 0.2);
+    border-bottom: 2px solid var(--yellow);
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+  .highlighted-text .hl-good {
+    background: rgba(74, 222, 128, 0.15);
+    border-bottom: 2px solid var(--success);
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+  .highlighted-text .hl-neutral {
+    border-bottom: 2px solid var(--text-dim);
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+
+  .example-tags {
+    display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px;
+  }
+  .example-tags span {
+    padding: 4px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .example-tags span:hover {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .loader {
+    display: none; align-items: center; gap: 8px;
+    color: var(--text-dim); font-size: 0.88rem;
+    margin-top: 10px;
+  }
+  .loader .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer {
+    margin-top: 40px; text-align: center;
+    font-size: 0.78rem; color: var(--text-dim);
+    padding-bottom: 20px;
+  }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.7rem; }
+    .main-card { padding: 18px; }
+    .score-ring svg { width: 72px; height: 72px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>HumanizaText</h1>
+    <p>Analiza tu texto y recibe recomendaciones para que suene 100% humano</p>
+  </header>
+
+  <div class="score-ring-container">
+    <div class="score-ring" id="ring-humanity">
+      <svg viewBox="0 0 88 88">
+        <circle class="bg" cx="44" cy="44" r="36"/>
+        <circle class="progress" id="progress-humanity" cx="44" cy="44" r="36"
+          stroke="var(--red)" stroke-dasharray="226.2" stroke-dashoffset="226.2"/>
+      </svg>
+      <span class="score-label">Humanidad</span>
+      <span class="score-value" id="score-humanity">--</span>
+      <span class="score-sub">/100</span>
+    </div>
+    <div class="score-ring" id="ring-naturalness">
+      <svg viewBox="0 0 88 88">
+        <circle class="bg" cx="44" cy="44" r="36"/>
+        <circle class="progress" id="progress-naturalness" cx="44" cy="44" r="36"
+          stroke="var(--orange)" stroke-dasharray="226.2" stroke-dashoffset="226.2"/>
+      </svg>
+      <span class="score-label">Naturalidad</span>
+      <span class="score-value" id="score-naturalness">--</span>
+      <span class="score-sub">/100</span>
+    </div>
+    <div class="score-ring" id="ring-readability">
+      <svg viewBox="0 0 88 88">
+        <circle class="bg" cx="44" cy="44" r="36"/>
+        <circle class="progress" id="progress-readability" cx="44" cy="44" r="36"
+          stroke="var(--success)" stroke-dasharray="226.2" stroke-dashoffset="226.2"/>
+      </svg>
+      <span class="score-label">Legibilidad</span>
+      <span class="score-value" id="score-readability">--</span>
+      <span class="score-sub">/100</span>
+    </div>
+  </div>
+
+  <div class="main-card">
+    <textarea id="textInput" placeholder="Pega aqu&iacute; tu texto (o escribe uno) para analizarlo. Detectamos palabras y patrones t&iacute;picos de IA y te sugerimos alternativas m&aacute;s humanas."></textarea>
+
+    <div class="example-tags">
+      <span data-example="ai">Texto con IA</span>
+      <span data-example="human">Texto humano</span>
+      <span data-example="mix">Texto mixto</span>
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="btnAnalyze">Analizar texto</button>
+      <button class="btn-secondary" id="btnClear">Limpiar</button>
+    </div>
+
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      <span>Analizando...</span>
+    </div>
+
+    <div class="stats-bar">
+      <span>Palabras: <strong id="statWords">0</strong></span>
+      <span>Caracteres: <strong id="statChars">0</strong></span>
+      <span>Palabras IA detectadas: <strong id="statIaWords">0</strong></span>
+      <span>Oraciones: <strong id="statSentences">0</strong></span>
+      <span>Promedio palabras/oración: <strong id="statAvg">0</strong></span>
+    </div>
+
+    <div class="results" id="results">
+      <hr style="border-color: var(--border); margin: 20px 0 16px;">
+
+      <h3>Palabras y frases de IA detectadas</h3>
+      <ul class="warning-list" id="warningList"></ul>
+
+      <h3>Recomendaciones generales</h3>
+      <ul class="suggestions-list" id="suggestionsList"></ul>
+
+      <h3>Texto resaltado</h3>
+      <div class="highlighted-text" id="highlightedText"></div>
+    </div>
+  </div>
+
+  <footer>
+    HumanizaText &mdash; Herramienta educativa para mejorar la naturalidad de textos generados por IA.
+  </footer>
+</div>
+
+<script>
+// ─── Base de datos de palabras/frases IA y sus alternativas humanas ───
+const IA_PATTERNS = [
+  { words: ['en primer lugar', 'en primer lugar,', 'antes de nada', 'para empezar,'], alt: 'Empieza directo: "..."', note: 'muletilla de transición' },
+  { words: ['en conclusión', 'en conclusión,', 'para concluir', 'para concluir,', 'en resumen', 'en resumen,', 'como conclusión', 'como conclusión,'], alt: 'Simplemente da el cierre sin anunciarlo', note: 'muletilla de cierre' },
+  { words: ['en el mundo actual', 'en el mundo de hoy', 'en la sociedad actual', 'hoy en día', 'en la actualidad'], alt: 'Sé más concreto o simplemente omítelo', note: 'introducción genérica' },
+  { words: ['es importante destacar', 'es importante mencionar', 'cabe destacar', 'vale la pena mencionar', 'es relevante señalar', 'merece la pena destacar'], alt: 'Dilo sin anunciar: "..."', note: 'muletilla de énfasis' },
+  { words: ['no obstante', 'sin embargo,', 'sin embargo'], alt: '"Pero" o "aunque" suenan más naturales', note: 'formalismo innecesario' },
+  { words: ['por otra parte', 'por otro lado,'], alt: '"Además" o simplemente "y"', note: 'transición formal' },
+  { words: ['asimismo,'], alt: '"También" o "además"', note: 'formalismo innecesario' },
+  { words: ['resulta fundamental', 'resulta esencial', 'resulta crucial', 'resulta indispensable'], alt: '"Es clave" o "hace falta"', note: 'hipérbole formal' },
+  { words: ['cabe señalar que', 'cabe mencionar que'], alt: 'Omítelo o di "hay que decir que"', note: 'muletilla' },
+  { words: ['debemos considerar', 'debemos tener en cuenta', 'hay que tener en cuenta'], alt: '"Hay que pensar en..." o sé directo', note: 'muletilla' },
+  { words: ['en definitiva', 'en definitiva,'], alt: 'Mejor "al final" o simplemente concluye', note: 'muletilla de cierre' },
+  { words: ['a día de hoy'], alt: '"Hoy" o "ahora"', note: 'redundancia' },
+  { words: ['todo ello', 'todo esto'], alt: 'Sé más específico', note: 'referencia vaga' },
+  { words: ['dicho esto', 'dicho esto,'], alt: 'Omítelo, sigue fluyendo', note: 'muletilla de transición' },
+  { words: ['en este sentido', 'en ese sentido'], alt: '"En esto" o "sobre esto"', note: 'muletilla' },
+  { words: ['supone un desafío', 'representa un desafío'], alt: '"Es difícil" o "cuesta"', note: 'formal' },
+  { words: ['con el objetivo de', 'con el propósito de', 'con la finalidad de'], alt: '"Para" + infinitivo', note: 'formalismo innecesario' },
+  { words: ['a su vez', 'a su vez,'], alt: '"También", "además" o simplemente omítelo', note: 'transición forzada' },
+  { words: ['se puede apreciar', 'se puede observar', 'se puede notar'], alt: '"Se nota", "se ve" o "se ve que"', note: 'voz pasiva formal' },
+  { words: ['cabe la posibilidad de que', 'existe la posibilidad de que'], alt: '"Puede que" o "quizás"', note: 'rodeo innecesario' },
+  { words: ['indudablemente', 'incuestionablemente', 'innegablemente'], alt: '"Sin duda" o simplemente afirmalo', note: 'adverbio enfático' },
+  { words: ['transformador', 'transformadora'], alt: 'Usa una descripción concreta', note: 'palabra comodín IA' },
+  { words: ['revolucionario', 'revolucionaria'], alt: 'Describe el cambio real', note: 'hipérbole' },
+  { words: ['excepcional', 'excepcionalmente'], alt: 'Sé más preciso', note: 'sobre-adjetivación' },
+  { words: ['enriquecedor', 'enriquecedora'], alt: 'Explica por qué o qué aporta', note: 'palabra comodín' },
+  { words: ['empoderar', 'empoderamiento'], alt: 'Usa "dar poder", "facultar" o "fortalecer"', note: 'anglicismo' },
+  { words: ['innovador', 'innovadora'], alt: 'Di qué novedad concreta tiene', note: 'palabra comodín' },
+  { words: ['versátil'], alt: 'Di para qué sirve exactamente', note: 'palabra comodín' },
+  { words: ['optimizar', 'optimización'], alt: '"Mejorar" casi siempre sirve', note: 'formal' },
+  { words: ['maximizar', 'maximización'], alt: '"Aprovechar al máximo", "aumentar"', note: 'formal' },
+  { words: ['sinergia'], alt: '"Trabajo conjunto" o "colaboración"', note: 'anglicismo-vacío' },
+  { words: ['dinamizar', 'dinamización'], alt: '"Agilizar", "activar" o "mover"', note: 'palabra comodín' },
+  { words: ['proactivo', 'proactiva'], alt: '"Activo", "que toma la iniciativa"', note: 'anglicismo' },
+  { words: ['hoja de ruta'], alt: '"Plan" o "camino a seguir"', note: 'anglicismo' },
+  { words: ['alinear', 'alineación'], alt: '"Poner de acuerdo" o "coordinar"', note: 'anglicismo' },
+  { words: ['retroalimentación'], alt: '"Comentarios" o "devolución"', note: 'formal si abusas' },
+  { words: ['a nivel de'], alt: '"En cuanto a" o "en"', note: 'coletilla' },
+  { words: ['en relación a'], alt: '"Sobre" o "acerca de"', note: 'coletilla' },
+  { words: ['con respecto a', 'respecto a'], alt: '"Sobre" o "de"', note: 'coletilla' },
+  { words: ['en base a'], alt: '"Según" o "basándose en"', note: 'coletilla' },
+  { words: ['a través de'], alt: '"Por", "con" o "mediante"', note: 'abusado por IA' },
+  { words: ['de manera', 'de forma', 'de modo'], alt: 'Usa el adverbio directamente: "fácilmente" en vez de "de manera fácil"', note: 'rodeo' },
+  { words: ['llevar a cabo'], alt: '"Hacer", "realizar"', note: 'rodeo innecesario' },
+  { words: ['tener la capacidad de'], alt: '"Poder"', note: 'rodeo' },
+  { words: ['ser capaz de'], alt: '"Poder"', note: 'rodeo' },
+  { words: ['en caso de que'], alt: '"Si"', note: 'rodeo' },
+  { words: ['con el fin de'], alt: '"Para"', note: 'rodeo' },
+  { words: ['debido a que', 'debido a'], alt: '"Porque" o "por"', note: 'formal' },
+  { words: ['puesto que', 'ya que', 'dado que'], alt: '"Porque"', note: 'formal' },
+  { words: ['si bien es cierto que'], alt: '"Aunque"', note: 'rodeo' },
+  { words: ['es por ello que', 'por ello', 'por lo tanto', 'por consiguiente', 'en consecuencia'], alt: '"Así que" o "entonces"', note: 'formal' },
+  { words: ['no solamente... sino también'], alt: '"No solo... sino que" o separa las ideas', note: 'estructura forzada' },
+  { words: ['cabe preguntarse'], alt: '"Habría que preguntarse" o lanza la pregunta directa', note: 'muletilla' },
+  { words: ['sin lugar a dudas', 'sin duda alguna'], alt: '"Claramente" o quítalo', note: 'énfasis excesivo' },
+  { words: ['en el ámbito de', 'en el marco de'], alt: '"En"', note: 'coletilla' },
+  { words: ['desde mi perspectiva', 'desde mi punto de vista', 'bajo mi punto de vista', 'a mi modo de ver'], alt: '"Para mí" o "creo que"', note: 'rodeo' },
+  { words: ['por decirlo de alguna manera', 'valga la redundancia', 'si se me permite la expresión'], alt: 'Omítelo, di lo que quieres decir', note: 'muletilla' },
+  { words: ['vale la pena señalar', 'vale la pena destacar', 'vale la pena mencionar'], alt: 'Omítelo o ve al grano', note: 'muletilla' },
+  { words: ['como se ha mencionado anteriormente', 'como mencionamos antes', 'como vimos previamente'], alt: 'Omítelo o enlaza la idea', note: 'muletilla' },
+  { words: ['en otras palabras', 'dicho de otro modo', 'dicho de otra forma'], alt: 'Si hace falta repite con otras palabras, si no omítelo', note: 'muletilla' },
+  { words: ['en particular', 'en especial', 'particularmente'], alt: '"Sobre todo" o sé directo', note: 'formal' },
+  { words: ['con frecuencia', 'frecuentemente'], alt: '"A menudo" o "seguido"', note: 'formal' },
+  { words: ['de igual manera', 'de igual modo'], alt: '"Igual" o "también"', note: 'formal' },
+  { words: ['en contraste', 'por el contrario'], alt: '"En cambio"', note: 'formal' },
+  { words: ['como resultado'], alt: '"Por eso", "así que"', note: 'formal' },
+  { words: ['en otras palabras', 'en otras palabras,', 'dicho de otro modo,', 'dicho de otra manera,'], alt: 'Quítalo y repite la idea con claridad si hace falta', note: 'muletilla' },
+  { words: ['resulta interesante', 'es interesante'], alt: 'Explica por qué en vez de decirlo', note: 'juicio vacío' },
+  { words: ['cabe destacar que', 'cabe resaltar que'], alt: 'Simplemente destácalo sin anunciarlo', note: 'muletilla' },
+  { words: ['es fundamental', 'es esencial', 'es crucial', 'es vital'], alt: '"Hace falta", "es clave" o sé concreto', note: 'hipérbole' },
+  { words: ['absolutamente'], alt: 'Casi siempre puedes omitirlo', note: 'intensificador vacío' },
+  { words: ['totalmente'], alt: 'Casi siempre puedes omitirlo', note: 'intensificador vacío' },
+  { words: ['completamente'], alt: 'Casi siempre puedes omitirlo', note: 'intensificador vacío' },
+  { words: ['definitivamente'], alt: 'Omítelo o úsalo solo si es necesario', note: 'intensificador vacío' },
+  { words: ['implementar'], alt: '"Poner en marcha" o "aplicar"', note: 'anglicismo' },
+  { words: ['monitorear'], alt: '"Supervisar" o "vigilar"', note: 'anglicismo' },
+  { words: ['impactar'], alt: '"Afectar" o "influir"', note: 'anglicismo' },
+  { words: ['feedback'], alt: '"Comentarios" o "retroalimentación"', note: 'anglicismo' },
+  { words: ['engagement'], alt: '"Participación" o "conexión"', note: 'anglicismo' },
+  { words: ['trainer', 'coach'], alt: '"Entrenador", "instructor"', note: 'anglicismo' },
+  { words: ['stock'], alt: '"Existencia" o "inventario"', note: 'anglicismo' },
+  { words: ['performance'], alt: '"Rendimiento" o "desempeño"', note: 'anglicismo' },
+  { words: ['básicamente'], alt: 'Casi siempre sobra', note: 'muletilla' },
+  { words: ['honestamente', 'sinceramente'], alt: 'Si vas a ser honesto dilo sin anunciarlo', note: 'muletilla' },
+  { words: ['literalmente'], alt: 'Casi siempre es incorrecto o sobra', note: 'muletilla' },
+  { words: ['neuro', 'neurociencia', 'neuromarketing'], alt: 'Término sobreusado; sé específico', note: 'término moda' },
+  { words: ['disruptivo', 'disruptiva'], alt: 'Describe el cambio concreto', note: 'término moda' },
+  { words: ['apalancar', 'apalancamiento'], alt: '"Usar" o "aprovechar"', note: 'anglicismo' },
+  { words: ['incorporar'], alt: '"Incluir" o "agregar"', note: 'formal' },
+  { words: ['promover'], alt: '"Fomentar" o "impulsar"', note: 'formal' },
+  { words: ['fomentar'], alt: 'Úsalo con moderación; abusado por IA', note: 'abusado' },
+  { words: ['impulsar'], alt: 'Igual que "fomentar", úsalo con moderación', note: 'abusado' },
+  { words: ['potenciar'], alt: '"Fortalecer" o "mejorar"', note: 'abusado' },
+  { words: ['facilitar'], alt: '"Ayudar" o "hacer más fácil"', note: 'formal' },
+  { words: ['abordar'], alt: '"Tratar" o "enfrentar"', note: 'formal' },
+  { words: ['vasto', 'vasta'], alt: '"Grande", "extenso" o sé más concreto', note: 'palabra comodín' },
+  { words: ['diverso', 'diversa'], alt: '"Variado" o "distinto"', note: 'formal' },
+  { words: ['múltiple', 'múltiples'], alt: '"Varios" o "muchos"', note: 'formal' },
+  { words: ['complejo', 'compleja'], alt: '"Difícil" o "complicado"', note: 'formal' },
+  { words: ['significativo', 'significativa'], alt: '"Grande", "importante" o sé concreto', note: 'palabra comodín' },
+  { words: ['sustancial', 'sustancialmente'], alt: '"Bastante", "mucho" o un número', note: 'formal' },
+  { words: ['considerable', 'considerablemente'], alt: '"Bastante", "mucho"', note: 'formal' },
+  { words: ['notable', 'notablemente'], alt: '"Mucho", "claramente"', note: 'formal' },
+  { words: ['profundo', 'profunda', 'profundamente'], alt: '"Muy" o sé más descriptivo', note: 'intensificador' },
+  { words: ['robusto', 'robusta'], alt: '"Sólido", "fuerte"', note: 'formal' },
+  { words: ['eficiente', 'eficientemente'], alt: '"Que funciona bien", "rápido"', note: 'formal' },
+  { words: ['efectivo', 'efectiva', 'efectivamente'], alt: '"Que funciona"', note: 'formal' },
+  { words: ['adecuado', 'adecuada'], alt: '"Que sirve", "apropiado"', note: 'formal' },
+  { words: ['apropiado', 'apropiada', 'apropiadamente'], alt: '"Correcto", "que viene bien"', note: 'formal' },
+  { words: ['idóneo', 'idónea'], alt: '"El mejor", "perfecto"', note: 'formal' },
+  { words: ['óptimo', 'óptima'], alt: '"El mejor"', note: 'formal' },
+  { words: ['facultad', 'facultades'], alt: '"Capacidad" o "habilidad"', note: 'formal' },
+  { words: ['conocimiento', 'conocimientos'], alt: '"Saber" o "saber hacer"', note: 'formal' },
+  { words: ['competencia', 'competencias'], alt: '"Habilidad" o "capacidad"', note: 'formal' },
+  { words: ['habilidad', 'habilidades'], alt: '"Saber hacer", "talento"', note: 'formal' },
+  { words: ['destreza', 'destrezas'], alt: '"Habilidad" o "maña"', note: 'formal' },
+  { words: ['pericia'], alt: '"Experiencia" o "habilidad"', note: 'formal' },
+  { words: ['metodología'], alt: '"Método" o "forma de trabajo"', note: 'formal' },
+  { words: ['paradigma'], alt: '"Modelo" o "enfoque"', note: 'término sobreusado' },
+  { words: ['enfoque holístico'], alt: '"Visión global" o "visión completa"', note: 'formal' },
+  { words: ['proactivamente'], alt: '"Por iniciativa propia"', note: 'anglicismo' },
+  { words: ['mecanismo'], alt: '"Sistema" o "proceso"', note: 'formal' },
+  { words: ['factor clave'], alt: '"Lo clave" o "lo importante"', note: 'muletilla' },
+  { words: ['punto de inflexión'], alt: '"Cambio importante"', note: 'término sobreusado' },
+  { words: ['llave del éxito'], alt: '"Clave" o sé concreto', note: 'cliché' },
+  { words: ['en el centro de'], alt: '"En medio de" o sé concreto', note: 'coletilla' },
+  { words: ['a lo largo de la historia', 'a lo largo del tiempo', 'con el paso del tiempo', 'con el tiempo'], alt: '"Históricamente" o sé específico con fechas', note: 'generalización' },
+  { words: ['cada vez más'], alt: '"Más" + adjetivo: "más común"', note: 'muletilla' },
+  { words: ['todo indica que', 'todo apunta a que'], alt: '"Parece que" o "probablemente"', note: 'muletilla' },
+  { words: ['no es de extrañar que'], alt: '"Normal que"', note: 'muletilla' },
+  { words: ['como era de esperarse', 'como era de esperar'], alt: '"Era previsible" o "normalmente"', note: 'muletilla' },
+  { words: ['dependiendo de'], alt: '"Según"', note: 'formal' },
+  { words: ['vinculado a', 'vinculado con'], alt: '"Relacionado con" o "ligado a"', note: 'formal' },
+  { words: ['estrechamente relacionado'], alt: '"Muy relacionado"', note: 'formal' },
+  { words: ['íntimamente ligado'], alt: '"Muy ligado"', note: 'formal' },
+  { words: ['en conjunción con'], alt: '"Junto con"', note: 'formal' },
+  { words: ['en concomitancia con'], alt: '"Junto con"', note: 'extremadamente formal' },
+  { words: ['adolece de'], alt: '"Carece de" o "le falta"', note: 'formal' },
+  { words: ['carece de'], alt: '"Le falta" o "no tiene"', note: 'formal' },
+  { words: ['advertir'], alt: '"Notar" o "darse cuenta"', note: 'formal' },
+  { words: ['visualizar'], alt: '"Imaginar" o "ver"', note: 'formal' },
+  { words: ['materializar'], alt: '"Hacer realidad" o "concretar"', note: 'formal' },
+  { words: ['concretar'], alt: '"Especificar" o "hacer"', note: 'formal' },
+  { words: ['ejecutar'], alt: '"Hacer", "realizar"', note: 'formal' },
+  { words: ['precisar'], alt: '"Necesitar" o "especificar"', note: 'formal' },
+  { words: ['coadyuvar'], alt: '"Ayudar"', note: 'extremadamente formal' },
+  { words: ['meritorio', 'meritoria'], alt: '"Que merece la pena"', note: 'formal' },
+  { words: ['loable'], alt: '"Destacable" o "admirable"', note: 'formal' },
+  { words: ['encomiable'], alt: '"Destacable"', note: 'extremadamente formal' },
+  { words: ['subyace', 'subyacente'], alt: '"Está detrás", "de fondo"', note: 'formal' },
+  { words: ['yace'], alt: '"Está"', note: 'formal poético' },
+  { words: ['deviene'], alt: '"Se convierte en" o "llega a ser"', note: 'extremadamente formal' },
+  { words: ['atisbar'], alt: '"Ver" o "entrever"', note: 'formal literario' },
+  { words: ['vislumbrar'], alt: '"Ver vagamente" o "intuir"', note: 'formal literario' },
+  { words: ['dilucidar'], alt: '"Aclarar" o "entender"', note: 'extremadamente formal' },
+  { words: ['esclarecer'], alt: '"Aclarar"', note: 'formal' },
+  { words: ['elucidar'], alt: '"Aclarar" o "explicar"', note: 'extremadamente formal' },
+  { words: ['conlleva', 'conllevar'], alt: '"Implica" o "trae"', note: 'formal' },
+  { words: ['acarrear'], alt: '"Traer" o "causar"', note: 'formal' },
+  { words: ['entrañar'], alt: '"Implicar" o "suponer"', note: 'formal' },
+  { words: ['reviste'], alt: '"Tiene" o "presenta"', note: 'extremadamente formal' },
+  { words: ['obsolescencia'], alt: '"Que se vuelve obsoleto"', note: 'formal' },
+  { words: ['obsolescencia programada'], alt: '"Caducidad planeada"', note: 'formal' },
+  { words: ['acotar'], alt: '"Limitar" o "delimitar"', note: 'formal' },
+  { words: ['circunscribir'], alt: '"Limitar" o "restringir"', note: 'extremadamente formal' },
+  { words: ['pormenorizar'], alt: '"Detallar"', note: 'formal' },
+  { words: ['pormenor', 'pormenores'], alt: '"Detalle" o "detalles"', note: 'formal' },
+  { words: ['encomendar'], alt: '"Encargar"', note: 'formal' },
+  { words: ['instar'], alt: '"Pedir" o "exigir"', note: 'formal' },
+  { words: ['conminar'], alt: '"Exigir" u "ordenar"', note: 'extremadamente formal' },
+  { words: ['compeler'], alt: '"Obligar"', note: 'extremadamente formal' },
+  { words: ['constreñir'], alt: '"Limitar" u "obligar"', note: 'extremadamente formal' },
+  { words: ['óptica'], alt: '"Visión", "perspectiva" o "punto de vista"', note: 'formal' },
+  { words: ['prisma'], alt: '"Visión" o "perspectiva"', note: 'formal' },
+  { words: ['arista'], alt: '"Aspecto"', note: 'formal' },
+  { words: ['facetas'], alt: '"Aspectos"', note: 'formal' },
+  { words: ['vertiente'], alt: '"Aspecto" o "lado"', note: 'formal' },
+  { words: ['imbricado', 'imbricada', 'imbricación'], alt: '"Entrelazado"', note: 'extremadamente formal' },
+  { words: ['coyuntura'], alt: '"Situación" o "momento"', note: 'formal' },
+  { words: ['coyuntural'], alt: '"Temporal" o "del momento"', note: 'formal' },
+  { words: ['estructural'], alt: '"De fondo" o "de base"', note: 'formal' },
+  { words: ['sistémico', 'sistémica'], alt: '"Del sistema"', note: 'formal' },
+  { words: ['holístico', 'holística'], alt: '"Global" o "completo"', note: 'término moda' },
+  { words: ['sinóptico', 'sinóptica'], alt: '"De conjunto" o "general"', note: 'extremadamente formal' },
+  { words: ['taxativo', 'taxativa', 'taxativamente'], alt: '"Rotundo"/"claramente"', note: 'formal' },
+  { words: ['categórico', 'categórica', 'categóricamente'], alt: '"Rotundo"/"claramente"', note: 'formal' },
+  { words: ['fehaciente', 'fehacientemente'], alt: '"Claro"/"claramente"', note: 'formal' },
+  { words: ['inequívoco', 'inequívoca', 'inequívocamente'], alt: '"Claro"/"sin duda"', note: 'formal' },
+  { words: ['insoslayable'], alt: '"Inevitable"', note: 'extremadamente formal' },
+  { words: ['ineludible'], alt: '"Inevitable"', note: 'formal' },
+  { words: ['inexorable', 'inexorablemente'], alt: '"Imparable"/"sin remedio"', note: 'formal literario' },
+  { words: ['in crescendo'], alt: '"En aumento"', note: 'extranjerismo' },
+  { words: ['per se'], alt: '"Por sí mismo"', note: 'extranjerismo' },
+  { words: ['a priori'], alt: '"De entrada" o "en teoría"', note: 'extranjerismo' },
+  { words: ['a posteriori'], alt: '"Después"', note: 'extranjerismo' },
+  { words: ['statu quo', 'status quo'], alt: '"Situación actual"', note: 'extranjerismo' },
+  { words: ['modus operandi'], alt: '"Forma de actuar"', note: 'extranjerismo' },
+  { words: ['modus vivendi'], alt: '"Forma de vida"', note: 'extranjerismo' },
+  { words: ['checklist'], alt: '"Lista de verificación"', note: 'anglicismo' },
+  { words: ['workshop'], alt: '"Taller"', note: 'anglicismo' },
+  { words: ['brainstorming'], alt: '"Lluvia de ideas"', note: 'anglicismo' },
+  { words: ['deadline'], alt: '"Fecha límite" o "plazo"', note: 'anglicismo' },
+  { words: ['deliverable'], alt: '"Entregable"', note: 'anglicismo' },
+  { words: ['milestone'], alt: '"Hito"', note: 'anglicismo' },
+  { words: ['roadmap'], alt: '"Plan de trabajo"', note: 'anglicismo' },
+  { words: ['CEO', 'CEO,', 'C-level'], alt: '"Directivo" o "ejecutivo"', note: 'anglicismo' },
+  { words: ['mindset'], alt: '"Mentalidad"', note: 'anglicismo' },
+  { words: ['accountability'], alt: '"Responsabilidad"', note: 'anglicismo' },
+  { words: ['commitment'], alt: '"Compromiso"', note: 'anglicismo' },
+  { words: ['empathy'], alt: '"Empatía" (en español es igual, pero suena a anglicismo en contexto laboral)', note: 'anglicismo' },
+  { words: ['resiliencia'], alt: '"Capacidad de recuperación" o "aguante"', note: 'término moda' },
+  { words: ['sinodal', 'sinodalmente'], alt: 'Término académico sobreusado', note: 'formal' },
+  { words: ['transversal'], alt: '"Que atraviesa todo"', note: 'formal' },
+  { words: ['interdisciplinario', 'interdisciplinaria', 'multidisciplinario'], alt: '"Que combina áreas"', note: 'formal' },
+  { words: ['capital humano'], alt: '"Personas" o "equipo"', note: 'formal deshumanizante' },
+  { words: ['recursos humanos'], alt: '"Equipo" o "personas"', note: 'formal deshumanizante' },
+  { words: ['default'], alt: '"Por defecto"', note: 'anglicismo' },
+  { words: ['manager'], alt: '"Director" o "gerente"', note: 'anglicismo' },
+  { words: ['staff'], alt: '"Equipo" o "personal"', note: 'anglicismo' },
+  { words: ['backend', 'frontend', 'full stack'], alt: '"Parte técnica"/"parte visual"', note: 'anglicismo' },
+  { words: ['pivotar'], alt: '"Girar" o "cambiar de rumbo"', note: 'término moda startup' },
+  { words: ['escalar'], alt: '"Crecer"', note: 'término moda startup' },
+  { words: ['venture capital'], alt: '"Capital de riesgo"', note: 'anglicismo' },
+  { words: ['startup'], alt: '"Empresa emergente"', note: 'anglicismo' },
+  { words: ['unicornio'], alt: 'Término startup, suena a cliché', note: 'término moda' },
+  { words: ['DMA', 'AEPD', 'RGPD', 'IA', 'blockchain', 'NFT', 'machine learning', 'deep learning', 'big data', 'LLM', 'AGI', 'GAN', 'RNN', 'LSTM', 'RAG', 'fine tuning', 'prompt engineering', 'python', 'javascript'], alt: 'Explica la sigla o tradúcela si tu audiencia no es técnica', note: 'jerga técnica' },
+];
+
+// ─── Funciones de análisis ───
+
+function normalizeText(text) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function removeAccents(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function textToWords(text) {
+  return text.match(/[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+(?:[-'][a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+)*/g) || [];
+}
+
+function countSentences(text) {
+  const clean = text.trim();
+  if (!clean) return 0;
+  const matches = clean.match(/[.!?]+/g);
+  return matches ? matches.length : 1;
+}
+
+function analyze(text) {
+  const lower = text.toLowerCase();
+  const lowerNoAccent = normalizeText(text);
+  const words = textToWords(text);
+  const wordCount = words.length;
+  const charCount = text.length;
+  const sentenceCount = countSentences(text);
+  const avgWordsPerSentence = sentenceCount > 0 ? (wordCount / sentenceCount) : 0;
+
+  const foundWarnings = [];
+  const usedWords = new Set();
+
+  // Create text with all possible word combinations for matching
+  for (const pattern of IA_PATTERNS) {
+    for (const wordSet of pattern.words) {
+      const searchStr = wordSet.toLowerCase();
+      // Try exact match in lowerNoAccent (which removes accents)
+      let idx = lowerNoAccent.indexOf(removeAccents(searchStr));
+      if (idx !== -1) {
+        // Find the actual text that matched
+        const actualOriginal = text.substring(idx, idx + searchStr.length);
+        const actualLower = actualOriginal.toLowerCase();
+        if (!usedWords.has(actualLower)) {
+          usedWords.add(actualLower);
+          foundWarnings.push({
+            word: actualOriginal,
+            suggestion: pattern.alt,
+            note: pattern.note,
+            index: idx
+          });
+        }
+      }
+    }
+  }
+
+  // Calculate scores
+  // Humanity score: penalize based on IA word density
+  const iaWordCount = foundWarnings.length;
+  let humanityScore = 100;
+  if (wordCount > 0) {
+    const density = iaWordCount / wordCount;
+    if (density > 0.25) humanityScore = Math.max(10, 100 - density * 320);
+    else if (density > 0.15) humanityScore = Math.max(30, 100 - density * 400);
+    else if (density > 0.08) humanityScore = Math.max(50, 100 - density * 500);
+    else if (density > 0.04) humanityScore = Math.max(70, 100 - density * 700);
+    else humanityScore = Math.max(85, 100 - density * 300);
+  }
+
+  // Naturalness: based on avg sentence length and formality
+  let naturalScore = 100;
+  if (avgWordsPerSentence > 25) naturalScore -= Math.min(30, (avgWordsPerSentence - 25) * 2);
+  if (avgWordsPerSentence < 5) naturalScore -= Math.min(15, (5 - avgWordsPerSentence) * 3);
+  if (iaWordCount > 0) naturalScore -= Math.min(40, iaWordCount * 3);
+  naturalScore = Math.max(10, Math.min(100, naturalScore));
+
+  // Readability: based on sentence length and word length
+  let readabilityScore = 100;
+  if (avgWordsPerSentence > 20) readabilityScore -= Math.min(30, (avgWordsPerSentence - 20) * 2);
+  if (avgWordsPerSentence > 30) readabilityScore -= Math.min(30, (avgWordsPerSentence - 30) * 2);
+  if (iaWordCount > 5) readabilityScore -= Math.min(20, iaWordCount * 2);
+
+  // Penalize long words (formal words tend to be longer)
+  let longWords = 0;
+  for (const w of words) {
+    if (w.length > 9) longWords++;
+  }
+  if (wordCount > 0) {
+    const longWordRatio = longWords / wordCount;
+    readabilityScore -= Math.min(20, longWordRatio * 100);
+  }
+
+  readabilityScore = Math.max(10, Math.min(100, readabilityScore));
+
+  // Recommendations
+  const suggestions = [];
+  if (iaWordCount > 0) suggestions.push(`Se encontraron <strong>${iaWordCount}</strong> palabras o frases típicas de IA. Reemplázalas con alternativas más cotidianas.`);
+  if (avgWordsPerSentence > 22) suggestions.push(`Tus oraciones promedian <strong>${avgWordsPerSentence.toFixed(1)} palabras</strong>. Intenta dividirlas en oraciones más cortas (12-18 palabras).`);
+  if (avgWordsPerSentence < 6) suggestions.push(`Tus oraciones son muy cortas (promedio ${avgWordsPerSentence.toFixed(1)}). Varía la longitud para que fluya mejor.`);
+  if (longWords > 0 && wordCount > 0) {
+    const ratio = (longWords / wordCount * 100);
+    if (ratio > 10) suggestions.push(`Tienes <strong>${longWords}</strong> palabras muy largas (+9 letras). Prueba a usar sinónimos más breves (${ratio.toFixed(0)}% de tu texto).`);
+  }
+
+  // Check paragraph structure
+  const paragraphs = text.split(/\n\s*\n/);
+  let veryLongParagraphs = 0;
+  for (const p of paragraphs) {
+    const pWords = textToWords(p).length;
+    if (pWords > 100) veryLongParagraphs++;
+  }
+  if (veryLongParagraphs > 0) suggestions.push(`Tienes ${veryLongParagraphs} párrafo(s) muy extenso(s). Divídelos en párrafos de 3-5 líneas para mejorar la legibilidad.`);
+
+  if (humanityScore < 50) suggestions.push('Incluye expresiones coloquiales, contracciones o muletillas naturales como "pues", "bueno", "o sea", "la verdad es que".');
+  if (humanityScore >= 70 && humanityScore < 90) suggestions.push('Buena puntuación. Para sonar aún más humano, añade algún toque personal o experiencia concreta.');
+
+  const firstWord = words.length > 0 ? words[0] : '';
+  if (firstWord && /^[A-ZÁÉÍÓÚÜÑ]/.test(text.trim()) && text.trim().length < 60) {
+    suggestions.push('Tu texto parece muy corto para analizarlo bien. Escribe al menos 2-3 oraciones.');
+  }
+
+  if (suggestions.length === 0 && humanityScore >= 90) {
+    suggestions.push('Tu texto suena muy natural. Sigue así.');
+  }
+
+  return {
+    wordCount, charCount, sentenceCount, avgWordsPerSentence, iaWordCount, longWords,
+    warnings: foundWarnings,
+    scores: { humanity: Math.round(humanityScore), naturalness: Math.round(naturalScore), readability: Math.round(readabilityScore) },
+    suggestions
+  };
+}
+
+function getColorForScore(score) {
+  if (score >= 80) return 'var(--success)';
+  if (score >= 60) return 'var(--yellow)';
+  if (score >= 40) return 'var(--orange)';
+  return 'var(--red)';
+}
+
+function updateRing(id, score) {
+  const circumference = 226.2; // 2 * pi * 36
+  const offset = circumference - (score / 100) * circumference;
+  const ring = document.getElementById(id);
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = getColorForScore(score);
+}
+
+function updateScoreDisplay(analysis) {
+  const { scores, wordCount, charCount, sentenceCount, avgWordsPerSentence, iaWordCount } = analysis;
+
+  document.getElementById('score-humanity').textContent = scores.humanity;
+  document.getElementById('score-naturalness').textContent = scores.naturalness;
+  document.getElementById('score-readability').textContent = scores.readability;
+  updateRing('progress-humanity', scores.humanity);
+  updateRing('progress-naturalness', scores.naturalness);
+  updateRing('progress-readability', scores.readability);
+
+  document.getElementById('statWords').textContent = wordCount;
+  document.getElementById('statChars').textContent = charCount;
+  document.getElementById('statSentences').textContent = sentenceCount;
+  document.getElementById('statIaWords').textContent = iaWordCount;
+  document.getElementById('statAvg').textContent = avgWordsPerSentence.toFixed(1);
+}
+
+function renderWarnings(warnings) {
+  const list = document.getElementById('warningList');
+  list.innerHTML = '';
+  if (warnings.length === 0) {
+    list.innerHTML = '<li style="border-left-color: var(--success); background: rgba(74,222,128,0.06); color: var(--success);">No se detectaron palabras típicas de IA. ¡Buen trabajo!</li>';
+    return;
+  }
+  for (const w of warnings) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="word-highlight">"${w.word}"</span> — ${w.note}. <span class="suggestion">Sugerencia: ${w.suggestion}</span>`;
+    list.appendChild(li);
+  }
+}
+
+function renderSuggestions(suggestions) {
+  const list = document.getElementById('suggestionsList');
+  list.innerHTML = '';
+  for (const s of suggestions) {
+    const li = document.createElement('li');
+    li.innerHTML = s;
+    list.appendChild(li);
+  }
+}
+
+function renderHighlightedText(text, warnings) {
+  const container = document.getElementById('highlightedText');
+  if (!text.trim()) {
+    container.innerHTML = '<span style="color: var(--text-dim);">Escribe o pega texto para ver el análisis.</span>';
+    return;
+  }
+  if (warnings.length === 0) {
+    container.innerHTML = '<span style="color: var(--success);">No hay palabras IA que resaltar.</span>';
+    return;
+  }
+
+  // Simple highlighting approach
+  let result = text;
+  for (const w of warnings) {
+    const escaped = w.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(new RegExp(escaped, 'gi'), (match) => {
+      return `<span class="hl-warning">${match}</span>`;
+    });
+  }
+
+  container.innerHTML = result;
+}
+
+function runAnalysis() {
+  const text = document.getElementById('textInput').value;
+  const loader = document.getElementById('loader');
+  const resultsDiv = document.getElementById('results');
+
+  // Show loader briefly for UX
+  loader.style.display = 'flex';
+  resultsDiv.style.display = 'none';
+
+  setTimeout(() => {
+    const analysis = analyze(text);
+    updateScoreDisplay(analysis);
+    renderWarnings(analysis.warnings);
+    renderSuggestions(analysis.suggestions);
+    renderHighlightedText(text, analysis.warnings);
+    loader.style.display = 'none';
+    resultsDiv.style.display = 'block';
+  }, 300);
+}
+
+// ─── Ejemplos ───
+
+const EXAMPLES = {
+  ai: `En el mundo actual, resulta fundamental abordar la optimización de procesos para maximizar la eficiencia operativa. Sin embargo, no obstante, debemos considerar que implementar cambios disruptivos conlleva ciertos desafíos. Es importante destacar que, a través de una hoja de ruta bien definida, podemos alinear los objetivos estratégicos con las metas del negocio.
+
+Cabe señalar que, en este sentido, el feedback del equipo resulta crucial para llevar a cabo una transformación efectiva. En definitiva, la sinergia entre los diferentes departamentos es un factor clave para el éxito del proyecto. Asimismo, la capacitación del personal es fundamental para potenciar sus habilidades y competencias.`,
+
+  human: `Ayer fui a la oficina y me topé con algo curioso. Resulta que el café de la máquina nueva sabía distinto. No sé si le cambiaron el grano o qué, pero la verdad es que estaba bueno. Le comenté a Marta y me dijo que ya lo había notado desde el lunes.
+
+Luego, en la reunión de las once, Juan soltó lo de siempre: que tenemos que organizarnos mejor. Y mira, no le falta razón. A veces siento que vamos a mil por hora y al final no avanzamos. Pero bueno, supongo que es parte del día a día.
+
+Por cierto, ¿sabes si mañana hay clase de yoga a las seis? No recuerdo si la cambiaron de horario.`,
+
+  mix: `La inteligencia artificial está transformando la forma en que trabajamos. Hoy en día, muchas empresas están usando herramientas como ChatGPT para optimizar sus procesos. Pero la verdad es que no todo es tan sencillo como parece.
+
+El otro día estaba hablando con un amigo que trabaja en una startup y me decía que han tenido que pivotar varias veces porque el mercado cambia muy rápido. Y la verdad, tiene razón: hay que saber adaptarse.
+
+No obstante, también es importante destacar que no todo el mundo está preparado para estos cambios. A veces la gente se asusta con lo nuevo, y es normal. Al final, lo importante es ir paso a paso.`
+};
+
+// ─── Event listeners ───
+
+document.addEventListener('DOMContentLoaded', () => {
+  const textarea = document.getElementById('textInput');
+  const btnAnalyze = document.getElementById('btnAnalyze');
+  const btnClear = document.getElementById('btnClear');
+
+  btnAnalyze.addEventListener('click', runAnalysis);
+
+  btnClear.addEventListener('click', () => {
+    textarea.value = '';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('statWords').textContent = '0';
+    document.getElementById('statChars').textContent = '0';
+    document.getElementById('statSentences').textContent = '0';
+    document.getElementById('statIaWords').textContent = '0';
+    document.getElementById('statAvg').textContent = '0';
+    document.getElementById('score-humanity').textContent = '--';
+    document.getElementById('score-naturalness').textContent = '--';
+    document.getElementById('score-readability').textContent = '--';
+    document.getElementById('progress-humanity').style.strokeDashoffset = '226.2';
+    document.getElementById('progress-naturalness').style.strokeDashoffset = '226.2';
+    document.getElementById('progress-readability').style.strokeDashoffset = '226.2';
+    textarea.focus();
+  });
+
+  // Example tags
+  document.querySelectorAll('[data-example]').forEach(tag => {
+    tag.addEventListener('click', () => {
+      const key = tag.getAttribute('data-example');
+      if (EXAMPLES[key]) {
+        textarea.value = EXAMPLES[key].trim();
+        runAnalysis();
+      }
+    });
+  });
+
+  // Ctrl+Enter to analyze
+  textarea.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      runAnalysis();
+    }
+  });
+
+  // Analyze on startup with default example
+  textarea.value = EXAMPLES.mix.trim();
+  runAnalysis();
+});
+</script>
+</body>
+</html>
